@@ -7,6 +7,8 @@
     "check": "tsc --noEmit",
     "build": "pnpm check && vite build && node tools/offline.mjs",
     "build:extension": "pnpm check && node tools/extension.mjs",
+    "build:chrome": "pnpm check && node tools/extension.mjs chrome",
+    "test:chrome": "pnpm build:chrome && node tests/store.mjs chrome",
     "test:extension": "pnpm build && node tests/extension.mjs",
     "start": "tsx server/main.ts",
     "test": "tsx --test tests/*.test.ts",

@@ -5,12 +5,20 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-// 在全新 Edge 配置加载真实商店归档，所有截图只含本地生成的示例数据。
+// 在全新浏览器 配置加载真实商店归档，所有截图只含本地生成的示例数据。
+const chromeStore = process.argv[2] === "chrome";
+const target = chromeStore ? "Chrome" : "Edge";
+const output = chromeStore ? "release/chrome" : "release";
 const root = mkdtempSync(join(tmpdir(), "mori-shop-"));
 const addon = join(root, "extension");
-execFileSync("unzip", ["-q", "release/Mori-Tab-Edge-0.3.0.zip", "-d", addon]);
+execFileSync("unzip", [
+  "-q",
+  `release/Mori-Tab-${target}-0.3.0.zip`,
+  "-d",
+  addon,
+]);
 const ctx = await chromium.launchPersistentContext("", {
-  channel: "msedge",
+  channel: chromeStore ? "chrome" : "msedge",
   ignoreDefaultArgs: ["--disable-extensions"],
   args: ["--enable-unsafe-extension-debugging"],
   viewport: { width: 1280, height: 800 },
@@ -110,21 +118,41 @@ try {
   const btn = (name) => p.getByRole("button", { name, exact: true });
   await p.getByTitle("设备与备份").click();
   p.on("dialog", (dialog) => dialog.accept());
-  await p
-    .locator('input[accept=".json"]')
-    .setInputFiles({
-      name: "demo.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(data)),
-    });
+  await p.locator('input[accept=".json"]').setInputFiles({
+    name: "demo.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(data)),
+  });
   await p.getByTitle("工具箱").waitFor();
+  if (chromeStore) {
+    // 即使导入其他浏览器的备份，初始搜索仍遵守 Chrome 设置。
+    assert.equal(
+      await p.evaluate(() => typeof chrome.search.query),
+      "function",
+    );
+    assert.deepEqual(
+      (await p.evaluate(() => chrome.permissions.getAll())).permissions,
+      ["newTabPageOverride", "search"],
+    );
+    const menu = p.getByTitle("选择搜索引擎");
+    assert.equal(await menu.innerText(), "浏览器");
+    await menu.click();
+    await btn("本站").click();
+    await p.locator("#search").fill("灵感");
+    await p.locator(".results button").waitFor();
+    await p.reload();
+    await p.getByTitle("工具箱").waitFor();
+    assert.equal(await menu.innerText(), "浏览器");
+    await p.locator(".wall").evaluate((img) => img.decode());
+  }
   await delay(460);
-  await p.screenshot({ path: "release/desktop.png" });
-  copyFileSync("release/desktop.png", "docs/desktop.png");
+  await p.screenshot({ path: join(output, "desktop.png") });
+  if (!chromeStore)
+    copyFileSync(join(output, "desktop.png"), "docs/desktop.png");
   await p.getByTitle("工具箱").click();
   await p.locator(".folderBox").waitFor();
   await delay(420);
-  await p.screenshot({ path: "release/folder.png" });
+  await p.screenshot({ path: join(output, "folder.png") });
   await p.keyboard.press("Escape");
   await p.getByTitle("添加图标").click();
   await p
@@ -145,19 +173,30 @@ try {
   );
   assert.equal(backup.desk.items.length, 14);
   assert.equal(Object.keys(backup.images).length, 1);
-  await p
-    .locator('input[accept=".json"]')
-    .setInputFiles({
-      name: "saved.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(backup)),
-    });
+  await p.locator('input[accept=".json"]').setInputFiles({
+    name: "saved.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
   await p.locator('input[accept=".json"]').waitFor({ state: "detached" });
   await p.getByTitle("我的主页").locator("img").first().waitFor();
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
+  if (chromeStore) {
+    // 在离线上下文捕获真实搜索导航，不向外发送测试词。
+    const term = "MoriSearchTest";
+    await p.route(/^https?:/, (route) => route.abort());
+    const request = p.waitForRequest(
+      (r) => r.isNavigationRequest() && r.url().includes(term),
+    );
+    await p.locator("#search").fill(term);
+    await p.locator("#search").press("Enter");
+    assert.equal(new URL((await request).url()).protocol, "https:");
+    console.log("Chrome 默认搜索导航通过，已拦截测试请求");
+  }
   console.log(
-    "Edge 商店 ZIP 通过：零启动主机权限、离线运行、图片、备份恢复、无 HTTP 请求",
+    target +
+      " 商店 ZIP 通过：零启动主机权限、离线运行、图片、备份恢复、本机操作无 HTTP 请求",
   );
 } finally {
   await ctx.close();

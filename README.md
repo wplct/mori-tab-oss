@@ -4,20 +4,28 @@
 
 ![Mori Tab 本机桌面](docs/desktop.png)
 
-## 在 Microsoft Edge 中使用
+## 在 Google Chrome 和 Microsoft Edge 中使用
 
 准备 Node.js 24.2 或更高版本、pnpm 10 和 zip 命令。在项目根目录构建。
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm build:chrome
 pnpm build:extension
 ```
 
-在 `edge://extensions/` 开启开发人员模式，选择“加载解压缩的扩展”，选中 `extension/`。按 Ctrl+T 或 ⌘T 打开新标签页。首次安装无需登录和网站授权。
+在对应的扩展管理页开启开发者模式，点击“加载已解压的扩展程序”，选择下列目录。
+
+| 浏览器 | 管理页 | 扩展目录 |
+|---|---|---|
+| Chrome | `chrome://extensions/` | `release/chrome/extension/` |
+| Edge | `edge://extensions/` | `extension/` |
+
+按 Ctrl+T 或 ⌘T 打开新标签页。首次安装无需登录和网站授权。
 
 - 点击“添加图标”，输入网址与名称，上传或粘贴图片。留空时使用文字图标。
 - 拖到另一个图标中央停留约半秒，亮起后释放即可创建文件夹。点击文件夹标题改名。拖出至只剩一个图标时自动解散。
-- 在搜索框左侧切换引擎，选择“本站”仅检索自己的快捷方式。该设置不改变地址栏搜索。
+- 在搜索框左侧切换引擎，选择“本站”仅检索自己的快捷方式。Chrome 版通过 `chrome.search` 使用浏览器默认引擎，手动切换只对当前页生效。两个版本都不更改地址栏搜索。
 - 在左下角调整图标、搜索和壁纸，点击头像打开设备与备份。卸载、换浏览器或切换安装方式前请先导出本机桌面。
 
 ## 可选的自托管服务
@@ -43,6 +51,6 @@ docker compose exec web cat /data/bootstrap.txt
 
 在设备与备份中导出 JSON，含桌面和图片。恢复会替换当前工作区，请先备份。NAS 明文快照位于数据卷中的 `sync/desktop.json`，历史位于 `sync/history/`，图片位于 `sync/assets/`。不要直接编辑快照。整机备份请停服并妥善保管完整数据卷，包括数据库和独立主密钥。备份、凭证和私人地址请勿提交到 GitHub。
 
-`pnpm test` 运行单元测试，`pnpm test:extension` 使用本机 Edge 和独立临时数据库验证插件，`pnpm e2e` 使用 Chrome 和临时实例测试网页。测试不会连接使用者的自托管服务器。松林壁纸可用 `pnpm art` 重新绘制。
+`pnpm test` 运行单元测试，`pnpm test:chrome` 在临时 Chrome 配置中加载发行 ZIP，验证搜索、离线使用和备份恢复。`pnpm test:extension` 使用本机 Edge 和独立临时数据库验证插件，`pnpm e2e` 使用 Chrome 和临时实例测试网页。测试不会连接使用者的自托管服务器。松林壁纸可用 `pnpm art` 重新绘制。
 
 [隐私政策](PRIVACY.md) · [MIT 许可证](LICENSE) · [反馈](https://github.com/wplct/mori-tab-oss/issues)

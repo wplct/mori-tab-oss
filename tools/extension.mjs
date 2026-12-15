@@ -35,10 +35,15 @@ function notices() {
 }
 
 // 商店包没有固定服务器，也没有安装时主机权限。测试构建额外允许独立实例的回环地址。
-export async function buildExtension(outDir, test = false) {
+export async function buildExtension(
+  outDir,
+  test = false,
+  chromeStore = false,
+) {
   await build({
     mode: "extension",
     define: {
+      "import.meta.env.MORI_CHROME_STORE": JSON.stringify(chromeStore),
       "import.meta.env.MORI_TEST_LOOPBACK": JSON.stringify(test ? "yes" : "no"),
     },
     build: { outDir },
@@ -61,6 +66,7 @@ export async function buildExtension(outDir, test = false) {
       "用松林壁纸、时钟和可拖拽的快捷方式替换新标签页。支持文件夹、本机备份与可选的自托管同步。",
     chrome_url_overrides: { newtab: "index.html" },
     icons,
+    ...(chromeStore ? { permissions: ["search"] } : {}),
     optional_host_permissions: [
       "https://*/*",
       ...(test ? ["http://127.0.0.1:19314/*"] : []),
@@ -77,8 +83,10 @@ export async function buildExtension(outDir, test = false) {
 
 // 每次从干净的构建目录生成可直接上传的商店 ZIP。
 if (import.meta.main) {
-  const dir = resolve("extension");
-  await buildExtension(dir);
+  const chromeStore = process.argv[2] === "chrome";
+  const target = chromeStore ? "Chrome" : "Edge";
+  const dir = resolve(chromeStore ? "release/chrome/extension" : "extension");
+  await buildExtension(dir, false, chromeStore);
   mkdirSync("release", { recursive: true });
   const { version } = JSON.parse(readFileSync(join(dir, "manifest.json")));
   const zip = execFileSync("zip", ["-qrX", "-", ".", "-x", "*.DS_Store"], {
@@ -86,9 +94,9 @@ if (import.meta.main) {
     maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, COPYFILE_DISABLE: "1" },
   });
-  writeFileSync(`release/Mori-Tab-Edge-${version}.zip`, zip);
+  writeFileSync(`release/Mori-Tab-${target}-${version}.zip`, zip);
   await sharp("public/mark.svg", { density: 576 })
     .resize(300, 300)
     .png()
-    .toFile("release/logo.png");
+    .toFile(chromeStore ? "release/chrome/logo.png" : "release/logo.png");
 }

@@ -1,5 +1,6 @@
 import {
   localOnly,
+  chromeStore,
   extension,
   nasOrigin,
   connect,
@@ -1126,19 +1127,26 @@ export function Settings({ close, page = 0 }: Close & { page?: number }) {
           ))}
         {tab === 2 && (
           <>
-            <label>
-              默认搜索引擎
-              <select
-                value={p.engine}
-                onChange={(e) =>
-                  change({ engine: e.target.value as Prefs["engine"] })
-                }
-              >
-                {Object.keys(engines).map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
+            {chromeStore ? (
+              <small>
+                新标签页跟随 Chrome
+                默认搜索引擎。点击搜索框左侧可仅为当前页选择其他引擎或本站搜索。
+              </small>
+            ) : (
+              <label>
+                默认搜索引擎
+                <select
+                  value={p.engine}
+                  onChange={(e) =>
+                    change({ engine: e.target.value as Prefs["engine"] })
+                  }
+                >
+                  {Object.keys(engines).map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               自定义搜索网址，用 %s 表示关键词
               <input
@@ -1155,11 +1163,11 @@ export function Settings({ close, page = 0 }: Close & { page?: number }) {
                 !/^https?:\/\//i.test(custom)
               }
               onClick={() => {
-                change({ custom, engine: "自定义" });
+                change(chromeStore ? { custom } : { custom, engine: "自定义" });
                 M("已保存");
               }}
             >
-              使用自定义搜索
+              {chromeStore ? "保存自定义搜索" : "使用自定义搜索"}
             </button>
           </>
         )}

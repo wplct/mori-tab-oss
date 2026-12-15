@@ -36,7 +36,13 @@ import {
   type Group,
   type Link,
 } from "../shared/desk";
-import { extension, nasOrigin, disconnect } from "./connection";
+import {
+  chromeStore,
+  searchDefault,
+  extension,
+  nasOrigin,
+  disconnect,
+} from "./connection";
 import "./style.css";
 
 // 初次绑定仅在一次性凭证通过后显示二维码。
@@ -190,6 +196,12 @@ function SearchBox({ settings }: { settings: () => void }) {
     [q, Q] = useState(""),
     [list, L] = useState(false),
     [focus, F] = useState(false);
+  // 切换 Chrome 的临时搜索选项不写入同步桌面，下一页仍跟随浏览器。
+  const [choice, setChoice] = useState("浏览器");
+  const engine = chromeStore ? choice : p.engine;
+  const choices = chromeStore
+    ? ["浏览器", ...Object.keys(engines)]
+    : Object.keys(engines);
   const matches = items
     .filter(
       (i): i is Link =>
@@ -200,14 +212,20 @@ function SearchBox({ settings }: { settings: () => void }) {
   // 本站模式不向外部搜索引擎发送关键词。
   function search() {
     if (!q.trim()) return;
-    if (p.engine === "本站") {
+    if (engine === "本站") {
       if (matches[0]) visit(matches[0].url, p.newTab);
       return;
     }
-    if (p.engine === "自定义" && !p.custom) return settings();
+    if (engine === "浏览器") {
+      const url = address(q);
+      if (url) visit(url, p.newTab);
+      else searchDefault(q.trim(), p.newTab);
+      return;
+    }
+    if (engine === "自定义" && !p.custom) return settings();
     visit(
       address(q) ||
-        (p.engine === "自定义" ? p.custom : engines[p.engine]).replace(
+        (engine === "自定义" ? p.custom : engines[engine]).replace(
           "%s",
           encodeURIComponent(q.trim()),
         ),
@@ -239,7 +257,7 @@ function SearchBox({ settings }: { settings: () => void }) {
             F(false);
           }}
         >
-          <b>{p.engine}</b>
+          <b>{engine}</b>
           <ChevronDown size={12} />
         </button>
         <input
@@ -247,7 +265,7 @@ function SearchBox({ settings }: { settings: () => void }) {
           aria-label="搜索"
           autoComplete="off"
           value={q}
-          placeholder={p.engine === "本站" ? "搜索桌面网站" : "输入搜索内容"}
+          placeholder={engine === "本站" ? "搜索桌面网站" : "输入搜索内容"}
           onChange={(e) => Q(e.target.value)}
           onFocus={() => {
             L(false);
@@ -263,12 +281,13 @@ function SearchBox({ settings }: { settings: () => void }) {
       </form>
       {list && (
         <div className="menu engine">
-          {Object.keys(engines).map((k) => (
+          {choices.map((k) => (
             <button
               key={k}
               onClick={() => {
                 L(false);
                 if (k === "自定义" && !p.custom) return settings();
+                if (chromeStore) return setChoice(k);
                 commit({
                   type: "prefs",
                   values: { engine: k as typeof p.engine },
@@ -276,12 +295,12 @@ function SearchBox({ settings }: { settings: () => void }) {
               }}
             >
               {k}
-              {p.engine === k && <Check size={15} />}
+              {engine === k && <Check size={15} />}
             </button>
           ))}
         </div>
       )}
-      {focus && q.trim() && (matches.length > 0 || p.engine === "本站") && (
+      {focus && q.trim() && (matches.length > 0 || engine === "本站") && (
         <div className="menu results">
           {matches.map((i) => (
             <button key={i.id} onClick={() => visit(i.url, p.newTab)}>
